@@ -35,7 +35,7 @@ since the exact value can be computed after every epoch.
 
 The formula follows the exact value. Its mean squared error falls about 90 times from width 100 to
 width 800 (5 runs each). Mutual information *rises* here while the network learns, so a network can generalise
-without compression. The paper goes up to width 1500 and trains longer.
+without compression. The paper goes up to width 1500 and trains for more epochs, probably with a smaller learning rate.
 
 ### Compression in a deep network (Figure 4)
 
@@ -47,7 +47,10 @@ A network with layers 500-1000-500-250-100-2 learns to classify correlated input
 | | Test accuracy | Paper | Test loss | Paper |
 |---|---|---|---|---|
 | ReLU | 0.990 | 0.991 | 0.023 | 0.020 |
-| Hardtanh | 0.997 | 0.996 | 0.011 | 0.011 |
+| Hardtanh | 0.996 | 0.996 | 0.011 | 0.011 |
+
+The paper's numbers are the best during training, and its losses come from comments in its LaTeX source on arXiv. The numbers here are
+from the last epoch.
 
 In all four layers of both networks, I(X; T) ends lower than it started. Two hardtanh layers first gain information, as in the paper. When
 layer 2 starts to compress, the test accuracy is already 0.96, so compression is not what makes the network
@@ -65,11 +68,11 @@ Reproducing the results needed some detective work. Details are in [REQUIREMENTS
 - **The hardtanh network was trained with a learning rate of 0.001**, judging by its curves. The paper does not give one. Here it is
   0.01, so 250 epochs correspond to the paper's 2500.
 - **Two starting points are not always enough.** The equations can have several solutions, and the lowest is right. The paper's
-  two starting points miss it in some three-layer networks. This solver uses one per layer more. The paper's experiments are not affected.
+  two starting points miss it in some three-layer networks. This solver also starts from every state in between. The paper's experiments are not affected.
 
 ## Run it
 
-Tested with Python 3.13 on Linux, CPU only.
+Tested with Python 3.13 on Linux, CPU only. On Linux, pip installs PyTorch with GPU support, which takes several gigabytes.
 
 ```bash
 git clone https://github.com/aayushdhingra19/replica-entropy-from-scratch.git
@@ -96,7 +99,7 @@ for result in all_layers(layers):
     print(result.entropy, result.mutual_info)  # nats per input
 ```
 
-**Quick versions** with narrower networks, a few minutes each:
+**Quick versions** with narrower networks. Each takes from a few seconds to several minutes:
 
 ```bash
 python -m experiments.figure2 --quick
@@ -108,8 +111,8 @@ python -m experiments.plot --folder runs
 
 The quick networks are too narrow to show everything the full ones do.
 
-**Full versions.** On 4 CPU cores, Figure 2 takes about 15 minutes. Figures 3 and 4 take several hours. Training can be
-interrupted and continues with the same command.
+**Full versions.** On 4 CPU cores, Figure 2 takes about 15 minutes. Figures 3 and 4 take several hours. If interrupted, the
+same command continues the training of Figure 4, or the next unfinished network of Figure 3.
 
 ```bash
 python -m experiments.figure2

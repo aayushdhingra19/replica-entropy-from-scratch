@@ -84,10 +84,13 @@ def main():
         for seed in range(args.seeds):
             path = folder / f"width{width}_seed{seed}.json"
             if path.exists() and json.loads(path.read_text())["config"] == CONFIG:
+                print(f"width {width} seed {seed}: already finished")
                 continue
             started = time.time()
             result = run(width, seed)
-            path.write_text(json.dumps({"config": CONFIG} | result, indent=1) + "\n")
+            part = path.with_name(path.name + ".part")  # an interruption must not leave half a file
+            part.write_text(json.dumps({"config": CONFIG} | result, indent=1) + "\n")
+            part.replace(path)
             last = result["epochs"][-1]
             errors = np.array([np.subtract(e["replica"], e["exact"]) for e in result["epochs"]])
             print(f"width {width} seed {seed}: test loss {last['test_loss']:.5f}, largest error per "

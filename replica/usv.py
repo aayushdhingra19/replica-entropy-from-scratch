@@ -4,7 +4,6 @@ A USV layer keeps U and V of W = U diag(s) V fixed and trains only s (Eq. 7). It
 therefore stay close to the random matrices that the replica formula assumes.
 """
 
-import numpy as np
 import torch
 from torch.nn import functional as F
 

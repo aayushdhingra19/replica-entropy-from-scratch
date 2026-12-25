@@ -54,7 +54,7 @@ caught  experiments/figure4.py: 'MI_NOISE = 1e-5' -> 'MI_NOISE = 1e-3'  [test_in
 caught  experiments/figure4.py: 'x_test = network.rotate(x_test)' -> 'x_test = x_test[:, :x.shape[1]]'  [test_training_learns_and_is_tested_on_other_data]
 caught  experiments/figure4.py: 'usv.evaluate(network, x_test, y_test)' -> 'usv.evaluate(network, x, y)'  [test_training_learns_and_is_tested_on_other_data]
 caught  experiments/figure4.py: 'if state["config"] != config:' -> 'if False:'  [test_training_learns_and_is_tested_on_other_data]
-MISSED  experiments/figure4.py: 'spectra = [[s.numpy() for s in row] for row in state["spectra"]]' -> 'pass'  [None]
+caught  experiments/figure4.py: 'spectra = [[s.numpy() for s in row] for row in state["spectra"]]' -> 'pass'  [test_an_interrupted_run_ends_exactly_like_an_uninterrupted_one]
 caught  experiments/figure4.py: 'generator.set_state(state["generator"])' -> 'pass'  [test_an_interrupted_run_ends_exactly_like_an_uninterrupted_one]
 caught  experiments/figure4.py: 'MI_NOISE, first=2)' -> 'MI_NOISE, first=1)'  [test_info_reads_what_train_wrote]
-58 of 59 caught
+59 of 59 caught

@@ -2,7 +2,7 @@
 
 X -> T1 = f(W1 X) -> T2 = f(W2 T1), with weights of increasing size sigma.
 
-    python -m experiments.figure2            (about 10 minutes on 4 cores)
+    python -m experiments.figure2            (about 15 minutes on 4 cores)
     python -m experiments.figure2 --quick    (a narrower network)
 """
 
