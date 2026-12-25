@@ -146,10 +146,12 @@ infinite, because a layer without noise determines its input too precisely.
 - **The paper's equations, taken literally.** The code uses a simplified form of the potential. The tests evaluate the
   original Eq. 3 and Eq. 6 with separate, slow code. The values agree within 1e-8, and all derivatives vanish at the solution.
 - **A method without replicas.** For one ReLU or hardtanh layer, the entropy can be estimated by direct simulation.
-  (This check is still running; result to follow.).
+  In seven of eight cases the two agree within 0.008, or 1.5 standard errors. In the eighth, hardtanh with large weights, the
+  simulation has not converged: it is 0.013 above the formula and still falling ([output](results/checks/monte_carlo.txt)).
 - **The authors' solver.** 19 of 24 random networks agree with [dnner](https://github.com/sphinxteam/dnner) within 1e-8. In four, dnner is
   slightly off (by up to 0.007) in one integral, which a brute-force calculation settles. In one, dnner diverges ([output](results/checks/dnner.txt)).
-- **The tests catch bugs.** (This check is still running; result to follow.)
+- **The tests catch bugs.** 59 bugs were planted one at a time, such as a wrong sign or a missing factor, and the tests catch all 59
+  ([list](results/checks/planted_bugs.txt)). Earlier versions of the tests missed some, so this shows what is covered, not that nothing else can slip through.
 
 The checks can be repeated with `python -m checks.monte_carlo`, `checks.planted_bugs` and `checks.compare_with_dnner`
 (needs a compiled clone of dnner, see the file).

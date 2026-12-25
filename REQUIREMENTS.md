@@ -80,13 +80,13 @@ Any experiment run at reduced size is labelled as such next to its result.
 | F2, F3 | yes | `test_solution_is_a_stationary_point_of_the_papers_potential` |
 | F4 | yes | `tests/test_channels.py` |
 | F5 | **no** | 21 of 24 networks. Explained under "Changes". |
-| F6 | pending |  |
+| F6 | mostly | 7 of 8 cases within 1.5 standard errors; the simulation has not converged in the other one ([output](results/checks/monte_carlo.txt)) |
 | E1 | yes | [Data](results/figure2/figure2.json) |
 | E2 | partly | Mutual information rises and the error falls with the width. The final test loss is 0.011 to 0.012 at widths 400 and 800, but up to 0.018 at width 100, which 150 epochs do not finish training ([data](results/figure3)). |
 | E3 | yes | 0.990 for ReLU and 0.997 for hardtanh. I(X; T) falls in all layers, as in the paper ([data](results/figure4)). |
-| R1 | pending | |
+| R1 | yes | Commands run in a fresh clone with a new environment |
 | R2 | yes | Exceptions: running times, and numbers read from the paper |
-| R3 | pending |  |
+| R3 | yes | [List](results/checks/planted_bugs.txt) |
 
 ## Reduced or different settings
 

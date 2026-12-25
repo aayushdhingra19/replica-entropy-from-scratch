@@ -21,6 +21,9 @@ def test_an_interrupted_run_ends_exactly_like_an_uninterrupted_one(tmp_path, mon
     whole = torch.load(tmp_path / "whole/relu_state.pt", weights_only=True)
     parts = torch.load(tmp_path / "parts/relu_state.pt", weights_only=True)
     assert whole["history"] == parts["history"]
+    assert len(whole["spectra"]) == len(parts["spectra"]) == 7
+    for a, b in zip(whole["spectra"], parts["spectra"]):
+        assert all(torch.equal(x, y) for x, y in zip(a, b))
     assert [h["epoch"] for h in whole["history"]] == list(range(7))
     assert all(torch.equal(a, b) for a, b in zip(whole["parameters"], parts["parameters"]))
 

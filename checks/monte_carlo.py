@@ -7,11 +7,15 @@ The second factor is estimated by drawing those units one after the other from t
 Gaussians (the GHK method). With few draws the entropy comes out too high, because the
 logarithm of a noisy average is too low on average. It converges as the number of draws grows.
 
+To reduce the sampling error, each sample is compared with the pre-activation behind it, whose
+entropy is known exactly (a control variate).
+
     python -m checks.monte_carlo
 """
 
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from itertools import product
 from multiprocessing import get_context
 
 import numpy as np
@@ -58,12 +62,15 @@ def log_probability(z, name, C, draws, rng):
 
 
 def one_sample(task):
-    """-log P(T) per input for one random T, with every number of draws."""
+    """-log P(T) per input for one random T, with every number of draws, and how far
+    -log P(pre-activation) is from its known mean."""
     W, name, all_draws, seed = task
     rng = np.random.default_rng(seed)
     C = W @ W.T + NOISE * np.eye(len(W))
-    z = cholesky(C, lower=True) @ rng.normal(size=len(W))
-    return [-log_probability(z, name, C, draws, rng) / W.shape[1] for draws in all_draws]
+    e = rng.normal(size=len(W))
+    z = cholesky(C, lower=True) @ e
+    values = [-log_probability(z, name, C, draws, rng) / W.shape[1] for draws in all_draws]
+    return values + [(e @ e - len(e)) / 2 / W.shape[1]]
 
 
 def main(samples=200, all_draws=(300, 3000, 30000)):
@@ -73,20 +80,24 @@ def main(samples=200, all_draws=(300, 3000, 30000)):
           + f"{'+-':>8}{'replica':>9}{'units independent':>19}")
     cases = [(100, 100, 1.0), (100, 100, 3.0), (100, 50, 1.0), (60, 120, 1.0)]
     with ProcessPoolExecutor(4, get_context("spawn")) as pool:
-        for name in ("relu", "hardtanh"):
-            for n, m, scale in cases:
-                W = scale * np.random.default_rng(0).normal(size=(m, n)) / np.sqrt(n)
-                channel = ACTIVATIONS[name]
-                replica = layer_entropy([Layer(Spectrum.of_matrix(W), channel)], NOISE).entropy
-                tasks = [(W, name, all_draws, seed) for seed in range(samples)]
-                values = np.array(list(pool.map(one_sample, tasks)))
-                error = values[:, -1].std(ddof=1) / np.sqrt(samples)
-                # For contrast: treating the units as independent of each other.
-                variance = (W**2).sum() / m
-                alone = m / n * channel.output(variance, variance, NOISE)[0]
-                print(f"{name:12}{n:7}{m:8}{scale:6}"
-                      + "".join(f"{mean:9.4f}" for mean in values.mean(0))
-                      + f"{error:8.4f}{replica:9.4f}{alone:19.4f}", flush=True)
+        for row, (name, case) in enumerate(product(("relu", "hardtanh"), cases)):
+            n, m, scale = case
+            seeds = range(row * samples, (row + 1) * samples)
+            W = scale * np.random.default_rng(0).normal(size=(m, n)) / np.sqrt(n)
+            channel = ACTIVATIONS[name]
+            replica = layer_entropy([Layer(Spectrum.of_matrix(W), channel)], NOISE).entropy
+            tasks = [(W, name, all_draws, seed) for seed in seeds]
+            values = np.array(list(pool.map(one_sample, tasks)))
+            values, control = values[:, :-1], values[:, -1]
+            slope = np.cov(values[:, -1], control)[0, 1] / control.var(ddof=1)
+            values = values - slope * control[:, None]  # its mean is exactly 0
+            error = values[:, -1].std(ddof=1) / np.sqrt(samples)
+            # For contrast: treating the units as independent of each other.
+            variance = (W**2).sum() / m
+            alone = m / n * channel.output(variance, variance, NOISE)[0]
+            print(f"{name:12}{n:7}{m:8}{scale:6}"
+                  + "".join(f"{mean:9.4f}" for mean in values.mean(0))
+                  + f"{error:8.4f}{replica:9.4f}{alone:19.4f}", flush=True)
 
 
 if __name__ == "__main__":
