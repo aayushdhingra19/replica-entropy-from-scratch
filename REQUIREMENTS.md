@@ -72,6 +72,33 @@ Any experiment run at reduced size is labelled as such next to its result.
 - **R2** Every number and figure in the README traces to a file in `results/`.
 - **R3** Planted bugs in the core code are caught by the tests.
 
+## Outcomes
+
+| | Met? | Evidence |
+|---|---|---|
+| F1 | yes | `test_linear_networks_match_the_exact_answer` |
+| F2, F3 | yes | `test_solution_is_a_stationary_point_of_the_papers_potential` |
+| F4 | yes | `tests/test_channels.py` |
+| F5 | **no** | 21 of 24 networks. Explained under "Changes". |
+| F6 | pending |  |
+| E1 | yes | [Data](results/figure2/figure2.json) |
+| E2 | partly | Mutual information rises and the error falls with the width. The final test loss is 0.011 to 0.012 at widths 400 and 800, but up to 0.018 at width 100, which 150 epochs do not finish training ([data](results/figure3)). |
+| E3 | yes | 0.990 for ReLU and 0.997 for hardtanh. I(X; T) falls in all layers, as in the paper ([data](results/figure4)). |
+| R1 | pending | |
+| R2 | yes | Exceptions: running times, and numbers read from the paper |
+| R3 | pending |  |
+
+## Reduced or different settings
+
+| Experiment | Here | Paper |
+|---|---|---|
+| Figure 3, widths | 100, 200, 400, 800 | 100 to 1500 |
+| Figure 3, epochs | 150 at learning rate 0.01 | about 450; its curves suggest 0.001 |
+| Figure 3, samples per input | 100 | "a few hundreds"; 100 in the authors' example |
+| Figure 3, error | mean over 24 logged epochs | mean and maximum over all epochs |
+| Figure 4, hardtanh | 250 epochs at 0.01 | 2500 epochs, probably at 0.001 |
+| Training loss | measured after each epoch | running average during the epoch (Keras) |
+
 ## Changes
 
 - **F5 is not met as worded.** 21 of 24 networks agree within 1e-3, most of them within 1e-8. In two others dnner's
