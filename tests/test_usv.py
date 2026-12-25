@@ -116,3 +116,19 @@ def test_evaluate_does_not_depend_on_the_batch_size():
     outputs = network.forward(x)
     assert loss == pytest.approx(F.cross_entropy(outputs, y).item())
     assert accuracy == pytest.approx((outputs.argmax(1) == y).double().mean().item())
+
+
+def test_losses_are_means():
+    # Over samples and outputs for regression, as in Keras, and over samples for classes.
+    assert usv.loss_of(torch.tensor([[1.0, 3.0], [0, 0]]), torch.zeros(2, 2)).item() == 2.5
+    assert usv.loss_of(torch.zeros(5, 2), torch.zeros(5).long()).item() == pytest.approx(np.log(2))
+
+
+def test_last_layer_is_scaled_and_trained():
+    generator = torch.Generator().manual_seed(0)
+    network = usv.USVNetwork([30, 400, 50], ["relu"], generator, scale=2.0)
+    assert network.last.var().item() == pytest.approx(4 / 400, rel=0.05)
+    before = network.last.detach().clone()
+    x = network.rotate(torch.randn(20, 30, generator=generator))
+    usv.train_epoch(network, x, torch.randint(50, (20,), generator=generator), 0.1, 10, generator)
+    assert not torch.equal(before, network.last)

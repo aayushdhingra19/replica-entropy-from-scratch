@@ -11,6 +11,10 @@ are computed from the stored values afterwards:
 
     python -m experiments.figure4 info relu
     python -m experiments.figure4 info hardtanh
+
+The paper describes inputs with a noise of variance 0.01. Its results are only possible without
+it (see REQUIREMENTS.md), so by default the noise is left out of the training data. It stays in
+the entropy calculation, as in the paper. `--noisy` trains on inputs with the noise.
 """
 
 import argparse
@@ -33,10 +37,12 @@ FULL = {
     "code": 100,
     "sizes": [500, 1000, 500, 250, 100, 2],
     "samples_per_input": 500,  # for training, and again for testing
-    "data_noise": 0.01,
+    "data_noise": 0.01,  # assumed when entropies are computed
+    "training_noise": 0.0,  # actually added to the training and test inputs
     "learning_rate": 0.01,
     "batch_size": 100,
-    "epochs": {"relu": 1000, "hardtanh": 1000},  # the paper trains hardtanh for about 2500
+    # The paper's hardtanh run took 2500 epochs, at a learning rate that must have been 0.001.
+    "epochs": {"relu": 1000, "hardtanh": 250},
     "seed": 0,
 }
 QUICK = FULL | {
@@ -48,8 +54,10 @@ QUICK = FULL | {
 MI_NOISE = 1e-5
 
 
-def settings(name, quick):
+def settings(name, quick=False, noisy=False):
     chosen = QUICK if quick else FULL
+    if noisy:
+        chosen = chosen | {"training_noise": chosen["data_noise"]}
     return chosen | {
         "activations": ["linear", name, "linear", name],
         "epochs": chosen["epochs"][name],
@@ -71,9 +79,9 @@ def save_atomically(path, save):
     os.replace(temporary, path)
 
 
-def train(name, quick=False, folder=Path("runs/figure4"), stop_after=None):
+def train(name, folder, quick=False, noisy=False, stop_after=None):
     """Train to the last epoch, or for `stop_after` more epochs."""
-    config = settings(name, quick)
+    config = settings(name, quick, noisy)
     folder.mkdir(parents=True, exist_ok=True)
     state_file = folder / f"{name}_state.pt"
     generator = torch.Generator().manual_seed(config["seed"])
@@ -83,9 +91,9 @@ def train(name, quick=False, folder=Path("runs/figure4"), stop_after=None):
     decoder = usv.gaussian_weights(sizes[0], config["code"], generator)
     samples = config["samples_per_input"] * sizes[0]
     network = usv.USVNetwork(sizes, config["activations"], generator)
-    x, y = usv.classification_data(decoder, samples, config["data_noise"], generator)
+    x, y = usv.classification_data(decoder, samples, config["training_noise"], generator)
     x = network.rotate(x)
-    x_test, y_test = usv.classification_data(decoder, samples, config["data_noise"], generator)
+    x_test, y_test = usv.classification_data(decoder, samples, config["training_noise"], generator)
     x_test = network.rotate(x_test)
 
     epoch, history, spectra = 0, [], []
@@ -140,8 +148,8 @@ def train(name, quick=False, folder=Path("runs/figure4"), stop_after=None):
                   for l in range(len(sizes) - 2)}
         save_atomically(folder / f"{name}_spectra.npz",
                         lambda file: np.savez_compressed(file, decoder=s_decoder, **arrays))
-        (folder / f"{name}_training.json").write_text(
-            json.dumps({"config": config, "history": history}, indent=1) + "\n")
+        text = json.dumps({"config": config, "history": history}, indent=1) + "\n"
+        save_atomically(folder / f"{name}_training.json", lambda file: file.write(text.encode()))
 
 
 def _information(task):
@@ -156,20 +164,22 @@ def _information(task):
             "converged": all(r.converged for r in results)}
 
 
-def info(name, folder=Path("runs/figure4"), workers=4):
+def info(name, folder, workers=4):
+    if not (folder / f"{name}_training.json").exists():
+        raise SystemExit(f"no finished training run for {name} in {folder}")
     training = json.loads((folder / f"{name}_training.json").read_text())
     config, history = training["config"], training["history"]
     with np.load(folder / f"{name}_spectra.npz") as stored:
         decoder = stored["decoder"]
         layers = [stored[f"layer{l + 1}"].astype(float) for l in range(len(config["sizes"]) - 2)]
-    tasks = [(config, decoder, row) for row in zip(*layers)]
+    tasks = [(config, decoder, row) for row in zip(*layers, strict=True)]
     with ProcessPoolExecutor(workers, get_context("spawn")) as pool:
         results = list(pool.map(_information, tasks))
     if not all(entry["converged"] for entry in results):
         print("warning: some epochs did not converge")
     output = {
         "config": config, "mi_noise": MI_NOISE, "unit": "nats per entry of the code",
-        "epochs": [entry | result for entry, result in zip(history, results)],
+        "epochs": [entry | result for entry, result in zip(history, results, strict=True)],
     }
     (folder / f"{name}.json").write_text(json.dumps(output, indent=1) + "\n")
 
@@ -179,13 +189,14 @@ def main():
     parser.add_argument("step", choices=["train", "info"])
     parser.add_argument("activation", choices=["relu", "hardtanh"])
     parser.add_argument("--quick", action="store_true", help="a five times narrower network")
+    parser.add_argument("--noisy", action="store_true", help="add the noise to the training inputs")
     parser.add_argument("--stop-after", type=int, help="pause after this many epochs")
     parser.add_argument("--threads", type=int, default=2)
     args = parser.parse_args()
-    folder = Path("runs/figure4_quick" if args.quick else "runs/figure4")
+    folder = Path("runs/figure4" + "_quick" * args.quick + "_noisy" * args.noisy)
     torch.set_num_threads(args.threads)
     if args.step == "train":
-        train(args.activation, args.quick, folder, args.stop_after)
+        train(args.activation, folder, args.quick, args.noisy, args.stop_after)
     else:
         os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
         info(args.activation, folder)

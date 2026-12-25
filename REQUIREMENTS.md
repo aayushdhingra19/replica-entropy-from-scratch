@@ -72,6 +72,19 @@ Any experiment run at reduced size is labelled as such next to its result.
 - **R2** Every number and figure in the README traces to a file in `results/`.
 - **R3** Planted bugs in the core code are caught by the tests.
 
+## Changes
+
+- **Training noise in Figure 4.** The paper adds noise of variance 0.01 to the inputs X. A perfect
+  classifier could then reach an accuracy of only 0.984, but the paper reports 0.991 and 0.996. In the authors'
+  code the noise is a Keras `GaussianNoise` layer, which does nothing when `predict` generates
+  the data. The main runs here therefore train without it, and one run with it is reported for comparison. The entropy
+  calculation keeps the noise, as in the paper.
+- **The paper's loss in Figure 3**, 0.0048, has the same explanation. The labels here do have the noise described
+  in the paper, so the limit is 0.01, as E2 says. E2's own two guesses about the difference are left as written.
+- **Learning rate for hardtanh in Figure 4.** At 0.01, everything happens ten times earlier than in the paper:
+  I(X; T₂) peaks near epoch 23 instead of 230. The paper's run must have used 0.001. This project keeps 0.01 and
+  trains for 250 epochs instead of 2500. The ReLU run matches the paper's at 0.01.
+
 ## Not included
 
 The proof of Theorem 1, the MNIST experiment, activations other than piecewise linear ones,
