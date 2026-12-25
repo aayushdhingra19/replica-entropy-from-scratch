@@ -2,6 +2,8 @@
 with the exact mutual information after every logged epoch.
 
     python -m experiments.figure3 --width 100 200 400 800
+
+Every run has its own file. Runs that are already finished are skipped.
 """
 
 import argparse
@@ -80,9 +82,11 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
     for width in args.width:
         for seed in range(args.seeds):
+            path = folder / f"width{width}_seed{seed}.json"
+            if path.exists() and json.loads(path.read_text())["config"] == CONFIG:
+                continue
             started = time.time()
             result = run(width, seed)
-            path = folder / f"width{width}_seed{seed}.json"
             path.write_text(json.dumps({"config": CONFIG} | result, indent=1) + "\n")
             last = result["epochs"][-1]
             errors = np.array([np.subtract(e["replica"], e["exact"]) for e in result["epochs"]])

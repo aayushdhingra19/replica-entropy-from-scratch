@@ -81,6 +81,9 @@ def save_atomically(path, save):
 
 def train(name, folder, quick=False, noisy=False, stop_after=None):
     """Train to the last epoch, or for `stop_after` more epochs."""
+    # A confident network has gradients below 1e-38. Processors handle such numbers up to ten
+    # times more slowly, and rounding them to 0 changes nothing that matters.
+    torch.set_flush_denormal(True)
     config = settings(name, quick, noisy)
     folder.mkdir(parents=True, exist_ok=True)
     state_file = folder / f"{name}_state.pt"
