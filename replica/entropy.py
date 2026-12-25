@@ -30,8 +30,8 @@ from replica.spectrum import Spectrum
 
 @dataclass(frozen=True)
 class Layer:
-    """t = activation(W t_previous + noise). `noise` is a variance. It is part of the model;
-    the small noise that makes entropies finite is passed to `layer_entropy` instead."""
+    """t = activation(W t_previous + noise). `noise` is a variance. It is part of the model,
+    unlike the small noise that `layer_entropy` adds to the last layer."""
 
     spectrum: Spectrum
     activation: Activation
@@ -73,6 +73,7 @@ def _solve(layers, input_variance, noise, left, right, tolerance, max_iterations
     L = len(layers)
     alpha_total = np.cumprod([1.0] + [layer.spectrum.alpha for layer in layers])
     rho = _variances(layers, input_variance)
+    noise = noise + layers[-1].noise
     left, right = np.array(left, dtype=float), np.array(right, dtype=float)
     left[0] = 1 / input_variance  # Gaussian inputs
 
@@ -136,8 +137,14 @@ def layer_entropy(layers, noise=1e-5, input_variance=1.0, tolerance=1e-6, max_it
     variance `noise` is added inside the last activation. If everything between X and the
     previous layer is deterministic, the mutual information is also I(T; X).
 
-    Two starting points are tried, "nothing known" and "almost everything known", as in the
-    paper. They can end in different solutions. The one with the lowest potential is right.
+    The iteration can end in different solutions, and the one with the lowest potential is
+    right. The paper starts from "nothing known" and from "almost everything known". With three
+    or more layers that can miss the lowest one, so this also starts from every state in between,
+    where only the layers after some point are known.
+
+    `converged` is False if the best run was still moving after `max_iterations`. This happens
+    with many ReLU layers and very large weights. The entropy is then usually still accurate,
+    because small errors in the state cancel at a stationary point.
     """
     if not layers:
         raise ValueError("at least one layer is needed")
@@ -150,9 +157,10 @@ def layer_entropy(layers, noise=1e-5, input_variance=1.0, tolerance=1e-6, max_it
     units = [input_variance] + [
         layer.activation.second_moment(r + layer.noise) for layer, r in zip(layers, rho)
     ]
+    nothing_known = 1 / np.array(units[:L]), 1e-6 / np.array(rho)
     starts = [
-        (1 / np.array(units[:L]), 1e-6 / np.array(rho)),
-        (np.full(L, 1e8), np.full(L, 1e8)),
+        [np.where(np.arange(L) >= cut, 1e8, precision) for precision in nothing_known]
+        for cut in range(L + 1)
     ]
     runs = [
         _solve(layers, input_variance, noise, left, right, tolerance, max_iterations)
@@ -162,7 +170,7 @@ def layer_entropy(layers, noise=1e-5, input_variance=1.0, tolerance=1e-6, max_it
 
     # H(T | previous layer): the same channel with a known pre-activation, V = 0.
     outputs = np.prod([layer.spectrum.alpha for layer in layers])
-    conditional = outputs * layers[-1].activation.output(0.0, rho[-1], noise)[0]
+    conditional = outputs * layers[-1].activation.output(0.0, rho[-1], noise + layers[-1].noise)[0]
     return Result(float(phi), float(phi - conditional), left, right, iterations, converged)
 
 

@@ -95,17 +95,55 @@ def test_solution_is_a_stationary_point_of_the_papers_potential(sizes, names, no
             assert (phi(*up) - phi(*down)) / (2 * h) == pytest.approx(0, abs=2e-6)
 
 
-def test_lowest_of_two_solutions_is_returned(monkeypatch):
-    # In this network the two starting points end in different solutions.
+def test_lowest_of_several_solutions_is_returned(monkeypatch):
+    # In this network the starting points end in different solutions.
     found = []
     solve = entropy_module._solve
     monkeypatch.setattr(entropy_module, "_solve", lambda *a: found.append(solve(*a)) or found[-1])
     layers = [Layer(Spectrum.gaussian(2, 3), HARDTANH), Layer(Spectrum.gaussian(1, 3), HARDTANH)]
     result = layer_entropy(layers)
     values = [run[0] for run in found]
-    assert len(values) == 2 and all(run[4] for run in found)
-    assert abs(values[0] - values[1]) > 0.01
+    assert all(run[4] for run in found)
+    assert max(values) - min(values) > 0.01
     assert result.entropy == min(values)
+
+
+@pytest.mark.parametrize("alphas, lowest", [((1, 0.8, 1.15), 0.51045), ((1, 0.9, 1.2), 0.56176)])
+def test_solution_that_needs_a_mixed_starting_point(alphas, lowest):
+    # The paper's two starting points both miss the lowest solution here, in which the second
+    # layer is known almost exactly and the first is not.
+    layers = [Layer(Spectrum.gaussian(a, 100), HARDTANH) for a in alphas]
+    result = layer_entropy(layers, noise=1e-2)
+    assert result.converged and result.entropy == pytest.approx(lowest, abs=1e-4)
+
+
+def test_noise_of_the_last_layer_counts():
+    W = random_weights((100, 150))[0]
+    result = layer_entropy([Layer(Spectrum.of_matrix(W), LINEAR, 0.2)], noise=1e-5)
+    assert result.entropy == pytest.approx(exact_entropy(W, 0.2 + 1e-5), abs=1e-9)
+    assert result.mutual_info == pytest.approx(exact_mutual_info(W, 0.2 + 1e-5), abs=1e-9)
+
+
+@pytest.mark.parametrize("activation", [RELU, HARDTANH])
+def test_nonlinear_layer_after_a_noisy_one(activation):
+    # W2 (W1 y + noise) has the same distribution as one matrix times independent inputs.
+    W1, W2 = random_weights((200, 600, 400))
+    W2 = 1.5 * W2
+    eigenvalues, vectors = np.linalg.eigh(W1 @ W1.T + 0.5 * np.eye(600))
+    single = W2 @ (vectors * np.sqrt(eigenvalues)) @ vectors.T
+    two = layer_entropy(
+        [Layer(Spectrum.of_matrix(W1), LINEAR, 0.5), Layer(Spectrum.of_matrix(W2), activation)], 1e-3
+    )
+    one = layer_entropy([Layer(Spectrum.of_matrix(single), activation)], 1e-3)
+    assert two.entropy == pytest.approx(one.entropy * 600 / 200, abs=0.01)
+
+
+@pytest.mark.parametrize("sizes", [(70, 30), (30, 70), (49, 49)])
+def test_tiny_noise(sizes):
+    W = random_weights(sizes)[0]
+    result = layer_entropy([Layer(Spectrum.of_matrix(W), LINEAR)], noise=1e-14)
+    assert result.converged
+    assert result.mutual_info == pytest.approx(exact_mutual_info(W, 1e-14), rel=1e-4)
 
 
 def test_input_variance_is_a_rescaling_of_the_first_layer():
@@ -128,3 +166,5 @@ def test_bad_input_is_rejected():
         layer_entropy([])
     with pytest.raises(ValueError):
         layer_entropy(layer, noise=0)
+    with pytest.raises(ValueError):
+        layer_entropy(chain([np.zeros((20, 20))], [RELU]))

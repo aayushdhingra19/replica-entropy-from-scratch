@@ -29,7 +29,7 @@ def _fitted_variance(distances, d):
         return -logsumexp(-others / (2 * v), axis=1).mean() + d / 2 * log_variance
 
     centre = np.log(np.mean(nearest) / d)
-    best = minimize_scalar(loss, bounds=(centre - 8, centre + 4), method="bounded",
+    best = minimize_scalar(loss, bounds=(centre - 8, centre + 20), method="bounded",
                            options={"xatol": 1e-6})
     return float(np.exp(best.x))
 

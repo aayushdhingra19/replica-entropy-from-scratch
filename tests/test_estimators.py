@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from replica.estimators import kolchinsky, kraskov
+from replica.estimators import _fitted_variance, kolchinsky, kraskov
 
 
 def gaussian_entropy(variances):
@@ -16,6 +16,19 @@ def test_low_dimension():
     x = rng.normal(size=(3000, 2)) * np.sqrt(variances)
     assert kraskov(x) == pytest.approx(gaussian_entropy(variances), abs=0.1)
     assert kolchinsky(x) == pytest.approx(gaussian_entropy(variances) + 2 / 2, abs=0.1)
+
+
+def test_kernel_width_in_one_dimension():
+    # The best width is far larger than the distance between neighbours here.
+    x = np.random.default_rng(0).normal(size=(3000, 1))
+    distances = (x - x.T) ** 2
+    others = distances[~np.eye(3000, dtype=bool)].reshape(3000, 2999)
+
+    def likelihood(v):
+        return np.log(np.exp(-others / (2 * v)).mean(1)).mean() - np.log(v) / 2
+
+    fitted = _fitted_variance(distances, 1)
+    assert likelihood(fitted) > max(likelihood(0.8 * fitted), likelihood(1.25 * fitted))
 
 
 def test_scaling_shifts_the_entropy():

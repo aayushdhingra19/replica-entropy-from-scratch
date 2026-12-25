@@ -39,7 +39,7 @@ numerical experiments:
 
 | Setting | Choice | Why |
 |---|---|---|
-| "min" over θ in Eq. 6 | Stationary point | For Gaussian matrices F(x) = αx is known. It is reached at θ = x, which is a maximum in θ. The true minimum gives a different, wrong value. |
+| "min" over θ in Eq. 6 | Stationary point | For Gaussian matrices F(x) = αx is known. It is reached at θ = x, which is a maximum in θ. A literal minimum does not exist: the expression falls without limit as θ → −∞. |
 | Learning rate, batch size | 0.01; 50 for regression, 100 for classification | Defaults in the authors' example scripts. The supplement states 0.01 and 50 for its regression task. |
 | Kernel width in the Kolchinsky estimator | Leave-one-out maximum likelihood | The paper only says the mixture is "fitted". |
 | Distance in the Kraskov estimator | Largest coordinate difference, k = 3 | In Figure 2 the hardtanh curve levels off at log 4 = 1.386. That is what this distance gives when every coordinate is ±1. |
@@ -73,6 +73,12 @@ Any experiment run at reduced size is labelled as such next to its result.
 - **R3** Planted bugs in the core code are caught by the tests.
 
 ## Changes
+
+- **F5 is not met as worded.** 21 of 24 networks agree within 1e-3, most of them within 1e-8. In two others dnner's
+  integral for observed hardtanh units is slightly off, which a brute-force calculation confirms. In the last one
+  dnner diverges ([output](results/checks/dnner.txt)).
+- **More starting points than the paper.** Its two starting points miss the lowest solution in some networks
+  with three hardtanh layers. One start per layer was added. It made no difference in the paper's experiments.
 
 - **Training noise in Figure 4.** The paper adds noise of variance 0.01 to the inputs X. A perfect
   classifier could then reach an accuracy of only 0.984, but the paper reports 0.991 and 0.996. In the authors'

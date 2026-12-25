@@ -16,11 +16,19 @@ class Spectrum:
         self.weights = np.asarray(weights, dtype=float)
         self.alpha = float(alpha)
         self.rank = float(self.weights.sum())
+        # Fractions of inputs and outputs that W ignores or never reaches. Full rank must give
+        # exactly 0: with tiny noise, a rounding error here would act like extra information.
+        self.unused_inputs = self._fraction(1 - self.rank)
+        self.unused_outputs = self._fraction(1 - self.rank / self.alpha)
         if (self.eigenvalues < 0).any():
             raise ValueError("eigenvalues of W^T W cannot be negative")
         if self.rank > min(1.0, self.alpha) + 1e-9:
             raise ValueError("more nonzero eigenvalues than the shape of W allows")
         self.mean = float(self.weights @ self.eigenvalues)
+
+    @staticmethod
+    def _fraction(value):
+        return value if value > 1e-12 else 0.0
 
     @classmethod
     def of_matrix(cls, W):
@@ -34,7 +42,7 @@ class Spectrum:
         return cls(s**2, np.full(len(s), 1 / inputs), outputs / inputs)
 
     @classmethod
-    def gaussian(cls, alpha, scale=1.0, points=400):
+    def gaussian(cls, alpha, scale=1.0, points=4000):
         """Infinitely large matrix with entries N(0, scale^2 / inputs): Marchenko-Pastur law."""
         low, high = (1 - np.sqrt(alpha)) ** 2, (1 + np.sqrt(alpha)) ** 2
         # lam = middle + radius * cos(angle) turns the square-root edges into a smooth integrand.
@@ -57,14 +65,13 @@ class Spectrum:
         rest     1 - theta: fraction of the outputs' precision that comes from the left
         """
         left, right = from_left, from_right * self.eigenvalues
-        null = 1 - self.rank
-        V = self.weights @ (1 / (left + right)) + null / left
+        V = self.weights @ (1 / (left + right)) + self.unused_inputs / left
         V_out = self.weights @ (self.eigenvalues / (left + right)) / self.alpha
         share = self.weights @ (right / (left + right))
-        rest = 1 - self.rank / self.alpha + self.weights @ (left / (left + right)) / self.alpha
+        rest = self.unused_outputs + self.weights @ (left / (left + right)) / self.alpha
         return float(V), float(V_out), float(share), float(rest)
 
     def log_average(self, left, right):
         """E log(left + right * eigenvalue), including the null space."""
-        null = 1 - self.rank
-        return float(self.weights @ np.log(left + right * self.eigenvalues) + null * np.log(left))
+        logs = self.weights @ np.log(left + right * self.eigenvalues)
+        return float(logs + self.unused_inputs * np.log(left))

@@ -9,7 +9,7 @@ from replica import usv
 
 TINY = {
     "code": 4, "sizes": [10, 12, 8, 6, 5, 2], "samples_per_input": 20, "data_noise": 0.01, "training_noise": 0.0,
-    "learning_rate": 0.05, "batch_size": 10, "epochs": {"relu": 6, "hardtanh": 2}, "seed": 1,
+    "learning_rate": 0.05, "batch_size": 10, "epochs": {"relu": 6, "hardtanh": 1}, "seed": 1,
 }
 
 
@@ -30,9 +30,9 @@ def test_info_reads_what_train_wrote(tmp_path, monkeypatch):
     figure4.train("hardtanh", tmp_path)
     figure4.info("hardtanh", tmp_path, workers=2)
     output = json.loads((tmp_path / "hardtanh.json").read_text())
-    assert len(output["epochs"]) == 3
+    assert len(output["epochs"]) == 2
     info = np.array([e["mutual_info"] for e in output["epochs"]])
-    assert info.shape == (3, 4) and np.isfinite(info).all()
+    assert info.shape == (2, 4) and np.isfinite(info).all()
     # A later layer cannot know more about X than an earlier one (up to the small noise).
     assert (np.diff(info, axis=1) < 0).all()
 

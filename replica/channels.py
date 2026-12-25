@@ -20,7 +20,7 @@ import numpy as np
 from scipy.special import ndtr
 
 REACH = 9.0  # Gaussians are integrated out to this many standard deviations
-_NODES, _WEIGHTS = np.polynomial.legendre.leggauss(5)  # relative errors below 1e-7
+_NODES, _WEIGHTS = np.polynomial.legendre.leggauss(5)  # relative errors of about 1e-7
 _STEPS = np.array([0, 0.5, 1, 1.75, 2.75, 4, 5.5, 7, REACH])
 
 
