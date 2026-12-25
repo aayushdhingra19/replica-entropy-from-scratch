@@ -175,3 +175,7 @@ Macris, Florent Krzakala and Lenka Zdeborová. Their packages [dnner](https://gi
 [learning-synthetic-data](https://github.com/marylou-gabrie/learning-synthetic-data) were used to compare numbers and to find settings the
 paper does not state. No code was copied from them. The estimators are from [Kolchinsky and Tracey](https://arxiv.org/abs/1706.02419) and
 [Kraskov et al.](https://arxiv.org/abs/cond-mat/0305641)
+
+## License
+
+The code is released under the [MIT License](LICENSE).
