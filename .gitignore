@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+# output of new runs; the files in results/ are copies of the reported ones
+runs/
