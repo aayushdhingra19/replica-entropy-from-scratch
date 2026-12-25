@@ -132,7 +132,7 @@ def main():
         plt.close(fig)
         print("wrote", path)
 
-    for suffix in ("", "_quick"):
+    for suffix in ("", "_quick", "_noisy"):
         source = folder / f"figure2{suffix}"
         if (source / "figure2.json").exists():
             data = read(source / "figure2.json")
