@@ -55,8 +55,8 @@ def main(folder):
             print(f"{label:38}{scale:6}{ours:12.6f}{reference:12.6f}{ours - reference:12.1e}", flush=True)
     print(f"largest difference: {worst:.1e}")
 
-    # The hardtanh cases differ because of one integral, the entropy of an observed unit.
-    # A third, brute-force calculation tells which side is right.
+    # Networks that end in hardtanh can differ by up to 0.01, because of one integral: the
+    # entropy of an observed unit. A third, brute-force calculation tells which side is right.
     print(f"\nentropy of an observed hardtanh unit, noise {NOISE}")
     print(f"{'V':>8}{'rho':>6}{'here':>12}{'brute force':>13}{'dnner':>12}")
     for V, rho in ((1e-4, 0.25), (5e-5, 0.5), (1e-4, 1.0), (1e-2, 1.0), (0.5, 1.0)):
